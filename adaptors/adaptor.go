@@ -16,8 +16,11 @@
 
 package adaptors
 
+import "time"
+
 type Adaptor interface {
 	New() Adaptor
 	GetKey(jwkUri string)
 	Decode(jwt string, jwkUri string) (interface{}, error)
+	SetCacheTimeout(timeout time.Duration)
 }
