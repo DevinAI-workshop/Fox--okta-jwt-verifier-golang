@@ -82,9 +82,10 @@ func (j *JwtVerifier) SetLeeway(seconds int64) {
 }
 
 func (j *JwtVerifier) SetCacheTimeout(timeout time.Duration) {
-	j.cacheTimeout = timeout
 	// Reinitialize metadata cache with new timeout
+	// The mutex also protects the cacheTimeout field write
 	metaDataMu.Lock()
+	j.cacheTimeout = timeout
 	metaDataCache = cache.New(timeout, timeout*2)
 	metaDataMu.Unlock()
 	// Update adaptor cache timeout

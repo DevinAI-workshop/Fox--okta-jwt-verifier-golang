@@ -33,6 +33,139 @@ import (
 	"log"
 )
 
+// CACHE TIMEOUT TESTS
+
+func Test_default_cache_timeout_is_5_minutes(t *testing.T) {
+	jvs := JwtVerifier{
+		Issuer: "https://samples-test.oktapreview.com",
+	}
+
+	jv := jvs.New()
+
+	if jv.cacheTimeout != 5*time.Minute {
+		t.Errorf("default cache timeout should be 5 minutes, got %v", jv.cacheTimeout)
+	}
+}
+
+func Test_set_cache_timeout_updates_cache_timeout_field(t *testing.T) {
+	jvs := JwtVerifier{
+		Issuer: "https://samples-test.oktapreview.com",
+	}
+
+	jv := jvs.New()
+
+	// Set custom timeout
+	jv.SetCacheTimeout(10 * time.Minute)
+
+	if jv.cacheTimeout != 10*time.Minute {
+		t.Errorf("cache timeout should be 10 minutes after SetCacheTimeout, got %v", jv.cacheTimeout)
+	}
+}
+
+func Test_set_cache_timeout_with_various_durations(t *testing.T) {
+	testCases := []time.Duration{
+		1 * time.Minute,
+		5 * time.Minute,
+		10 * time.Minute,
+		30 * time.Minute,
+		1 * time.Hour,
+	}
+
+	for _, timeout := range testCases {
+		jvs := JwtVerifier{
+			Issuer: "https://samples-test.oktapreview.com",
+		}
+
+		jv := jvs.New()
+		jv.SetCacheTimeout(timeout)
+
+		if jv.cacheTimeout != timeout {
+			t.Errorf("cache timeout should be %v, got %v", timeout, jv.cacheTimeout)
+		}
+	}
+}
+
+func Test_cache_timeout_thread_safety(t *testing.T) {
+	jvs := JwtVerifier{
+		Issuer: "https://samples-test.oktapreview.com",
+	}
+
+	jv := jvs.New()
+
+	// Run multiple goroutines setting cache timeout concurrently
+	done := make(chan bool)
+	for i := 0; i < 10; i++ {
+		go func(i int) {
+			timeout := time.Duration(i+1) * time.Minute
+			jv.SetCacheTimeout(timeout)
+			done <- true
+		}(i)
+	}
+
+	// Wait for all goroutines to complete
+	for i := 0; i < 10; i++ {
+		<-done
+	}
+
+	// If we get here without a race condition panic, the test passes
+	// The final value should be one of the set values (1-10 minutes)
+	if jv.cacheTimeout < 1*time.Minute || jv.cacheTimeout > 10*time.Minute {
+		t.Errorf("cache timeout should be between 1 and 10 minutes, got %v", jv.cacheTimeout)
+	}
+}
+
+func Test_backward_compatibility_verifier_works_without_set_cache_timeout(t *testing.T) {
+	// This test ensures existing code that doesn't call SetCacheTimeout still works
+	jvs := JwtVerifier{
+		Issuer: "https://samples-test.oktapreview.com",
+	}
+
+	jv := jvs.New()
+
+	// Verify default values are set
+	if jv.cacheTimeout != 5*time.Minute {
+		t.Errorf("default cache timeout should be 5 minutes, got %v", jv.cacheTimeout)
+	}
+
+	// Verify leeway is still set to default
+	if jv.leeway != 120 {
+		t.Errorf("default leeway should be 120 seconds, got %v", jv.leeway)
+	}
+
+	// Verify discovery and adaptor are set
+	if jv.Discovery == nil {
+		t.Errorf("discovery should not be nil")
+	}
+
+	if jv.Adaptor == nil {
+		t.Errorf("adaptor should not be nil")
+	}
+}
+
+func Test_set_cache_timeout_does_not_affect_leeway(t *testing.T) {
+	jvs := JwtVerifier{
+		Issuer: "https://samples-test.oktapreview.com",
+	}
+
+	jv := jvs.New()
+
+	// Set custom leeway first
+	jv.SetLeeway(60)
+
+	// Set cache timeout
+	jv.SetCacheTimeout(10 * time.Minute)
+
+	// Verify leeway is unchanged
+	if jv.leeway != 60 {
+		t.Errorf("leeway should still be 60 after SetCacheTimeout, got %v", jv.leeway)
+	}
+
+	// Verify cache timeout is set
+	if jv.cacheTimeout != 10*time.Minute {
+		t.Errorf("cache timeout should be 10 minutes, got %v", jv.cacheTimeout)
+	}
+}
+
 func Test_the_verifier_defaults_to_oidc_if_nothing_is_provided_for_discovery(t *testing.T) {
 	jvs := JwtVerifier{
 		Issuer: "issuer",
