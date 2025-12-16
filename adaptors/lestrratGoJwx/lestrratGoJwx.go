@@ -60,6 +60,12 @@ func (lgj LestrratGoJwx) GetKey(jwkUri string) {
 	return
 }
 
+func (lgj LestrratGoJwx) SetCacheTimeout(timeout time.Duration) {
+	jwkSetMu.Lock()
+	defer jwkSetMu.Unlock()
+	jwkSetCache = cache.New(timeout, timeout*2)
+}
+
 func (lgj LestrratGoJwx) Decode(jwt string, jwkUri string) (interface{}, error) {
 	jwkSet, err := getJwkSet(jwkUri)
 

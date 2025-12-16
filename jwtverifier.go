@@ -47,6 +47,8 @@ type JwtVerifier struct {
 	Adaptor adaptors.Adaptor
 
 	leeway int64
+
+	cacheTimeout time.Duration
 }
 
 type Jwt struct {
@@ -69,11 +71,25 @@ func (j *JwtVerifier) New() *JwtVerifier {
 	// Default to PT2M Leeway
 	j.leeway = 120
 
+	// Default to 5 minute cache timeout
+	j.cacheTimeout = 5 * time.Minute
+
 	return j
 }
 
 func (j *JwtVerifier) SetLeeway(seconds int64) {
 	j.leeway = seconds
+}
+
+func (j *JwtVerifier) SetCacheTimeout(timeout time.Duration) {
+	// Reinitialize metadata cache with new timeout
+	// The mutex also protects the cacheTimeout field write
+	metaDataMu.Lock()
+	j.cacheTimeout = timeout
+	metaDataCache = cache.New(timeout, timeout*2)
+	metaDataMu.Unlock()
+	// Update adaptor cache timeout
+	j.Adaptor.SetCacheTimeout(timeout)
 }
 
 func (j *JwtVerifier) VerifyAccessToken(jwt string) (*Jwt, error) {
